@@ -42,6 +42,13 @@ export function loadConfig(): AutomationConfig {
   }
 
   // Fall back to legacy configuration
+  // Use mock provider if MOCK_PROVIDER environment variable is set (for testing on non-Windows)
+  if (process.env.MOCK_PROVIDER === 'true') {
+    return {
+      provider: 'mock',
+    };
+  }
+
   return {
     provider: process.env.AUTOMATION_PROVIDER || 'keysender',
   };

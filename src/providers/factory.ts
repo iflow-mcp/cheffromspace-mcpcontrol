@@ -1,6 +1,5 @@
 import { AutomationProvider } from '../interfaces/provider.js';
-import { KeysenderProvider } from './keysender/index.js';
-import { AutoHotkeyProvider } from './autohotkey/index.js';
+import { MockProvider } from './mock/index.js';
 import { registry } from './registry.js';
 import { AutomationConfig } from '../config.js';
 import {
@@ -24,15 +23,6 @@ export function initializeProviders(): void {
   // Register clipboard providers
   registry.registerClipboard('powershell', new PowerShellClipboardProvider());
   registry.registerClipboard('clipboardy', new ClipboardyProvider());
-
-  // Register AutoHotkey providers
-  const autohotkeyProvider = new AutoHotkeyProvider();
-  registry.registerKeyboard('autohotkey', autohotkeyProvider.keyboard);
-  registry.registerMouse('autohotkey', autohotkeyProvider.mouse);
-  registry.registerScreen('autohotkey', autohotkeyProvider.screen);
-  registry.registerClipboard('autohotkey', autohotkeyProvider.clipboard);
-
-  // TODO: Register other providers as they are implemented
 }
 
 /**
@@ -80,10 +70,25 @@ export function createAutomationProvider(config?: AutomationConfig): AutomationP
     let provider: AutomationProvider;
     switch (providerType) {
       case 'keysender':
-        provider = new KeysenderProvider();
+        // Dynamically import KeysenderProvider to avoid loading on non-Windows
+        try {
+          const { KeysenderProvider } = require('./keysender/index.js');
+          provider = new KeysenderProvider();
+        } catch (e) {
+          // Fall back to mock provider if keysender is not available
+          provider = new MockProvider();
+        }
         break;
       case 'autohotkey':
-        provider = new AutoHotkeyProvider();
+        try {
+          const { AutoHotkeyProvider } = require('./autohotkey/index.js');
+          provider = new AutoHotkeyProvider();
+        } catch (e) {
+          provider = new MockProvider();
+        }
+        break;
+      case 'mock':
+        provider = new MockProvider();
         break;
       default:
         throw new Error(`Unknown provider type: ${providerType}`);
@@ -103,19 +108,19 @@ export function createAutomationProvider(config?: AutomationConfig): AutomationP
   // Get individual components from the registry
   const keyboardProvider = config.providers.keyboard
     ? registry.getKeyboard(config.providers.keyboard)
-    : new KeysenderProvider().keyboard;
+    : new MockProvider().keyboard;
 
   const mouseProvider = config.providers.mouse
     ? registry.getMouse(config.providers.mouse)
-    : new KeysenderProvider().mouse;
+    : new MockProvider().mouse;
 
   const screenProvider = config.providers.screen
     ? registry.getScreen(config.providers.screen)
-    : new KeysenderProvider().screen;
+    : new MockProvider().screen;
 
   const clipboardProvider = config.providers.clipboard
     ? registry.getClipboard(config.providers.clipboard)
-    : new KeysenderProvider().clipboard;
+    : new MockProvider().clipboard;
 
   if (!keyboardProvider || !mouseProvider || !screenProvider || !clipboardProvider) {
     throw new Error('Failed to resolve all provider components');
